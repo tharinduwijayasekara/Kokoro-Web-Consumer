@@ -2,6 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Working Style
+
+- Don't start building or editing code from the first prompt of a task. Ask clarifying questions first.
+- Default to plan mode: investigate, then present a plan and open questions, and wait for approval before making changes.
+- Small, explicit follow-up instructions on already-approved work (e.g. "commit and push", "bump the version") can be done directly.
+
 ## Overview
 
 **Orator** is a static web app for reading EPUBs/text files as audiobooks. Users upload books, see a library, open books, and read with full playback controls and TTS customization (voice, speed, pitch, pitch, colors, fonts).
