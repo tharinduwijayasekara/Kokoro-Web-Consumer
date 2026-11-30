@@ -21,6 +21,8 @@ const LoginService = {
             };
         }
 
+        App.setStartupStatus("Connecting…");
+
         try {
             const healthResponse = await fetch(
                 'https://api.orator-audio.com/api/healthcheck',
@@ -34,6 +36,7 @@ const LoginService = {
             }
         } catch (e) {
             console.log("Remote service unavailable, entering offline mode", e);
+            App.clearStartupStatus();
 
             return {
                 isAuthenticated: false,
@@ -43,6 +46,7 @@ const LoginService = {
         }
 
         console.log("Remote service available, checking token validity");
+        App.setStartupStatus("Checking your account…");
 
         try {
             const response = await fetch(
@@ -57,6 +61,7 @@ const LoginService = {
 
             if (!response.ok) {
                 console.log("Token invalid");
+                App.clearStartupStatus();
 
                 return {
                     isAuthenticated: false,
@@ -88,6 +93,7 @@ const LoginService = {
 
         } catch (e) {
             console.log("Auth check failed", e);
+            App.clearStartupStatus();
 
             return {
                 isAuthenticated: false,
@@ -151,6 +157,18 @@ const LoginService = {
             merged.timers[bookId] = Math.max(localTimers[bookId] ?? 0, remoteTimers[bookId] ?? 0);
         });
 
+        // Per book, the later delete/re-import event wins.
+        const localDeleted = localOratorJson.deletedBooks ?? {};
+        const remoteDeleted = remoteOratorJson.deletedBooks ?? {};
+        merged.deletedBooks = {};
+        new Set([...Object.keys(localDeleted), ...Object.keys(remoteDeleted)]).forEach(bookId => {
+            const local = localDeleted[bookId];
+            const remote = remoteDeleted[bookId];
+            merged.deletedBooks[bookId] = (remote?.at ?? 0) > (local?.at ?? 0) ? remote : local;
+        });
+
+        this.dropDeletedBooks(merged);
+
         // The version marker lives in its own key, never in the local orator json.
         delete merged.lastSentToServerAt;
 
@@ -165,61 +183,249 @@ const LoginService = {
         return merged;
     },
 
-    // Books in the reading list that aren't stored on this device (skips news and the placeholder).
-    async hasMissingBooks(oratorJson) {
-        const bookIds = Object.keys(oratorJson.reading ?? {})
-            .filter(bookId => bookId !== 'bookId' && !bookId.startsWith('news/'));
+    // --- Book deletes across devices ---
+    // orator.deletedBooks[bookId] = {deleted: true|false, at: timestamp}. Deleting a book writes
+    // deleted: true; importing it again writes deleted: false at the book's importId. When devices
+    // disagree, the later event wins (see mergeRemoteOratorJson).
 
-        for (const bookId of bookIds) {
-            if (!(await StorageService.db.books.get(bookId))) return true;
+    isBookDeleted(oratorJson, bookId) {
+        return oratorJson.deletedBooks?.[bookId]?.deleted === true;
+    },
+
+    // Removes progress, timers and "currently reading" entries for deleted books.
+    dropDeletedBooks(oratorJson) {
+        Object.keys(oratorJson.deletedBooks ?? {}).forEach(bookId => {
+            if (!this.isBookDeleted(oratorJson, bookId)) return;
+            delete oratorJson.reading?.[bookId];
+            delete oratorJson.timers?.[bookId];
+        });
+
+        oratorJson.currentlyReading = (oratorJson.currentlyReading ?? '')
+            .split('///---///')
+            .filter(bookId => bookId && !this.isBookDeleted(oratorJson, bookId))
+            .join('///---///');
+    },
+
+    // Called when the user deletes a book (already removed from this device).
+    async deleteBook(bookId) {
+        // News is re-fetched daily and never uploaded, so it isn't tracked.
+        if (bookId.startsWith('news/')) return;
+
+        const orator = await StorageService.getOratorJson();
+        orator.deletedBooks = orator.deletedBooks ?? {};
+        orator.deletedBooks[bookId] = {deleted: true, at: Date.now()};
+        this.dropDeletedBooks(orator);
+
+        await StorageService.writeOratorJson(orator, {skipSync: true});
+
+        // Not awaited, so the UI doesn't wait on the network. If either fails (e.g. offline), the
+        // next startup's book sync deletes the server copy, and the next upload carries the record.
+        this.deleteRemoteBooks([bookId]);
+        this.updateUserOratorJson(await StorageService.getOratorJson(), {force: true});
+    },
+
+    // Called after importing books from files, before saving. Re-importing a deleted book clears
+    // the delete, so it isn't removed again by this device or others.
+    markBooksImported(oratorJson, books) {
+        books.forEach(book => {
+            if (!oratorJson.deletedBooks?.[book.id]) return;
+            oratorJson.deletedBooks[book.id] = {deleted: false, at: book.importId ?? Date.now()};
+        });
+    },
+
+    async deleteRemoteBooks(bookIds) {
+        const token = (await StorageService.getOratorJson())?.login_token;
+        if (!token || bookIds.length === 0) return false;
+
+        try {
+            const res = await fetch('https://api.orator-audio.com/api/books', {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({book_ids: bookIds})
+            });
+
+            if (!res.ok) console.log("Failed to delete remote books", res.status);
+            return res.ok;
+        } catch (e) {
+            console.log("Error deleting remote books", e);
+            return false;
         }
-        return false;
+    },
+
+    // Book ids on the server, without the book contents. null if the request fails.
+    async fetchRemoteBookIds() {
+        const token = (await StorageService.getOratorJson())?.login_token;
+        if (!token) return null;
+
+        try {
+            const res = await fetch('https://api.orator-audio.com/api/books/ids', {
+                method: 'GET',
+                headers: {'Authorization': `Bearer ${token}`}
+            });
+
+            if (!res.ok) {
+                console.log("Failed to fetch remote book ids", res.status);
+                return null;
+            }
+
+            const data = await res.json();
+            return Array.isArray(data?.book_ids) ? data.book_ids : null;
+        } catch (e) {
+            console.log("Error fetching remote book ids", e);
+            return null;
+        }
+    },
+
+    // Downloads only the given books, in batches. Returns how many were saved.
+    async downloadBooks(bookIds) {
+        const token = (await StorageService.getOratorJson())?.login_token;
+        if (!token) return 0;
+
+        const batchSize = 20;
+        let saved = 0;
+
+        for (let i = 0; i < bookIds.length; i += batchSize) {
+            const batch = bookIds.slice(i, i + batchSize);
+            const percent = Math.max(1, Math.round((i / bookIds.length) * 100));
+            App.showMessageBoard("Orator", `Downloading new books (${i + 1} of ${bookIds.length})…`, percent);
+
+            try {
+                const res = await fetch('https://api.orator-audio.com/api/books/by-ids', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({book_ids: batch})
+                });
+
+                if (!res.ok) {
+                    console.log("Failed to download books", res.status);
+                    continue;
+                }
+
+                const data = await res.json();
+
+                for (const bookData of data.books ?? []) {
+                    try {
+                        const book = JSON.parse(bookData);
+                        if (!book?.id) continue;
+                        await StorageService.db.books.put(book);
+                        saved++;
+                    } catch (e) {
+                        console.error("Error saving downloaded book", e);
+                    }
+                }
+            } catch (e) {
+                console.log("Error downloading books", e);
+            }
+        }
+
+        return saved;
+    },
+
+    // Brings this device's books in line with the server and the delete records:
+    // deletes local books deleted elsewhere, re-sends server deletes that didn't go through,
+    // and downloads only books this device doesn't have. Returns true if local books changed.
+    async syncBooksWithServer() {
+        App.setStartupStatus("Checking your library…");
+        const serverIds = await this.fetchRemoteBookIds();
+        if (!serverIds) return false;
+
+        const orator = await StorageService.getOratorJson();
+        const localIds = new Set(await StorageService.db.books.toCollection().primaryKeys());
+        let changed = false;
+
+        // Books deleted on another device. A local copy imported after the delete is kept.
+        const toDelete = [];
+        for (const bookId of localIds) {
+            if (!this.isBookDeleted(orator, bookId)) continue;
+            const book = await StorageService.db.books.get(bookId);
+            if ((book?.importId ?? 0) > orator.deletedBooks[bookId].at) continue;
+            toDelete.push(bookId);
+        }
+
+        if (toDelete.length > 0) {
+            App.setStartupStatus(`Removing ${toDelete.length} deleted ${toDelete.length === 1 ? 'book' : 'books'}…`);
+            console.log("Deleting books removed on another device", toDelete);
+            await StorageService.db.books.bulkDelete(toDelete);
+            changed = true;
+        }
+
+        const deletedOnServerPending = serverIds.filter(bookId => this.isBookDeleted(orator, bookId));
+        if (deletedOnServerPending.length > 0) {
+            console.log("Re-sending book deletes to the server", deletedOnServerPending);
+            await this.deleteRemoteBooks(deletedOnServerPending);
+        }
+
+        const missing = serverIds.filter(bookId => !this.isBookDeleted(orator, bookId) && !localIds.has(bookId));
+        if (missing.length > 0) {
+            console.log(`Downloading ${missing.length} missing book(s)`);
+            if (await this.downloadBooks(missing) > 0) changed = true;
+        }
+
+        return changed;
     },
 
     // Runs once at startup. Pulls the server copy when this device has never synced, or when another
-    // device has uploaded since this one last synced. force = true (Force Sync button) always pulls
-    // and re-imports the library.
+    // device has uploaded since this one last synced. Then syncs books by id, downloading only the
+    // missing ones. force = true (Force Sync button) always pulls and re-downloads the whole library.
     async checkForRemoteSessionUpdate(force = false) {
+        // While a reload is pending, keep "Refreshing…" up instead of clearing it.
+        let reloading = false;
+
         try {
             const orator = await StorageService.getOratorJson();
             const token = orator?.login_token;
             if (!token) return;
 
+            App.setStartupStatus("Checking for updates…");
             const remoteOratorJson = await this.fetchUserOratorJson({silent: true});
             if (!remoteOratorJson) return;
 
             const localVersion = await StorageService.getLastSentToServerAt();
             const remoteVersion = this.getRemoteVersion(remoteOratorJson);
+            const shouldPull = force || localVersion === null || localVersion !== remoteVersion;
 
-            if (!force && localVersion !== null && localVersion === remoteVersion) {
+            if (shouldPull) {
+                console.log(force
+                    ? "Force sync requested, syncing session"
+                    : localVersion === null
+                        ? "Never synced on this device, pulling server orator json"
+                        : "Another device uploaded since last sync, pulling server orator json");
+
+                App.setStartupStatus("Syncing from your other devices…");
+                await this.pullRemoteOratorJson(remoteOratorJson);
+            } else {
                 console.log("Server orator json unchanged since last sync");
-                return;
             }
 
-            console.log(force
-                ? "Force sync requested, syncing session"
-                : localVersion === null
-                    ? "Never synced on this device, pulling server orator json"
-                    : "Another device uploaded since last sync, pulling server orator json");
-
-            App.showMessageBoard("Orator", "Syncing your session...", 70);
-
-            const merged = await this.pullRemoteOratorJson(remoteOratorJson);
-
-            // importRemoteBooks downloads the whole library and reloads, so only do it when needed.
-            if (force || await this.hasMissingBooks(merged)) {
+            // Force Sync re-downloads the whole library (message board, then reload).
+            if (force) {
                 await this.importRemoteBooks();
                 return;
             }
 
-            // The library and settings were already rendered from the old copy. The stored
+            // Runs every startup: one small id request. Books are only downloaded when missing,
+            // which also catches books added elsewhere that the pre-upload check pulled in.
+            const booksChanged = await this.syncBooksWithServer();
+
+            // The library and settings were already rendered from the old data. The stored
             // version now matches the server, so this reload doesn't pull again.
-            window.location.reload();
+            if (shouldPull || booksChanged) {
+                reloading = true;
+                App.setStartupStatus("Refreshing…");
+                window.location.reload();
+            }
 
         } catch (e) {
             console.log("Background session sync check failed", e);
         } finally {
             App.hideMessageBoard();
+            if (!reloading) App.clearStartupStatus();
         }
     },
 
@@ -372,6 +578,8 @@ const LoginService = {
             return;
         }
 
+        const oratorForImport = await StorageService.getOratorJson();
+
         for (let book of remoteBooks) {
             if (!book) continue;
 
@@ -379,6 +587,10 @@ const LoginService = {
                 book = JSON.parse(book);
 
                 if (!book.id) continue;
+
+                // Skip books deleted on some device whose server copy wasn't removed yet.
+                if (this.isBookDeleted(oratorForImport, book.id)
+                    && (book.importId ?? 0) <= oratorForImport.deletedBooks[book.id].at) continue;
 
                 await StorageService.db.books.put(book);
             } catch (e) {

@@ -91,6 +91,16 @@ const App = {
         }
     },
 
+    // Short status line under "Your Library" for the quick startup checks in LoginService.
+    // Anything expected to take over a second uses showMessageBoard instead.
+    setStartupStatus(text) {
+        this.$app.find('.library-status').text(text).addClass('active');
+    },
+
+    clearStartupStatus() {
+        this.$app.find('.library-status').removeClass('active');
+    },
+
     handleAuthenticationCheck(authResult) {
         this.isOffline = authResult.isOffline;
 
@@ -434,6 +444,8 @@ const App = {
 
             if (confirm("Delete this book?")) {
                 await StorageService.db.books.delete(id);
+                // Records the delete and removes the server copy, so other devices delete it too.
+                await LoginService.deleteBook(String(id));
                 this.renderCurrentlyReading();
                 this.renderLibrary();
             }
@@ -474,7 +486,9 @@ const App = {
             await this.renderLibrary();
 
             if (importedBooks.length > 0) {
-                await StorageService.writeOratorJson((await StorageService.getOratorJson()), {syncBooks: importedBooks});
+                const orator = await StorageService.getOratorJson();
+                LoginService.markBooksImported(orator, importedBooks);
+                await StorageService.writeOratorJson(orator, {syncBooks: importedBooks});
             }
 
             if (files.length === 1 && importedBook) {

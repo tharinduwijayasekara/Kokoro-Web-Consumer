@@ -225,6 +225,47 @@ span.navbar-brand {
     padding-top: 15px;
 }
 
+/* Startup check status (App.setStartupStatus). Collapses to no height when inactive,
+   so the header looks exactly as before once the checks finish. */
+.library-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    font-size: 0.75em;
+    color: #bfc3ca;
+    text-shadow: 0 0 2px #00000040;
+    max-height: 0;
+    padding-top: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: opacity 200ms ease, max-height 200ms ease, padding-top 200ms ease;
+}
+
+.library-status.active {
+    max-height: 2em;
+    padding-top: 10px;
+    opacity: 1;
+}
+
+/* Circular loading spinner */
+.library-status::before {
+    content: '';
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    animation: libraryStatusSpin 0.75s linear infinite;
+}
+
+@keyframes libraryStatusSpin {
+    to { transform: rotate(360deg); }
+}
+
 .library-top-subtext.offline {
     color: #FF9800;
     background-color: #362000d0;
