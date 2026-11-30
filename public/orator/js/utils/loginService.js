@@ -355,13 +355,17 @@ const LoginService = {
             changed = true;
         }
 
-        const deletedOnServerPending = serverIds.filter(bookId => this.isBookDeleted(orator, bookId));
+        // News is fetched daily and removed locally when hidden, so it never comes from the
+        // server. Old clients uploaded some; those are removed below instead of downloaded.
+        const isNews = bookId => String(bookId).startsWith('news/');
+
+        const deletedOnServerPending = serverIds.filter(bookId => isNews(bookId) || this.isBookDeleted(orator, bookId));
         if (deletedOnServerPending.length > 0) {
             console.log("Re-sending book deletes to the server", deletedOnServerPending);
             await this.deleteRemoteBooks(deletedOnServerPending);
         }
 
-        const missing = serverIds.filter(bookId => !this.isBookDeleted(orator, bookId) && !localIds.has(bookId));
+        const missing = serverIds.filter(bookId => !isNews(bookId) && !this.isBookDeleted(orator, bookId) && !localIds.has(bookId));
         if (missing.length > 0) {
             console.log(`Downloading ${missing.length} missing book(s)`);
             if (await this.downloadBooks(missing) > 0) changed = true;
@@ -587,6 +591,9 @@ const LoginService = {
                 book = JSON.parse(book);
 
                 if (!book.id) continue;
+
+                // News is fetched daily, never restored from the server.
+                if (String(book.id).startsWith('news/')) continue;
 
                 // Skip books deleted on some device whose server copy wasn't removed yet.
                 if (this.isBookDeleted(oratorForImport, book.id)
