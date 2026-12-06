@@ -643,7 +643,7 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
     bottom: 10px;
     left: 10px;
     right: 10px;
-    height: 8em;
+    height: 9em;
     padding: 5px 20px;
     background-color: var(--pc-bg);
     border-radius: 16px;
