@@ -643,7 +643,7 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
     bottom: 10px;
     left: 10px;
     right: 10px;
-    height: 130px;
+    height: 8em;
     padding: 5px 20px;
     background-color: var(--pc-bg);
     border-radius: 16px;
@@ -979,7 +979,7 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
     left: 0px;
     right: 0px;
     height: 2px;
-    --c: no-repeat linear-gradient(#000000 0 0);
+    --c: no-repeat linear-gradient(#acacac 0 0);
     background: var(--c), var(--c), #ffffff00;
     background-size: 60% 100%;
     animation: l16 3s infinite;
