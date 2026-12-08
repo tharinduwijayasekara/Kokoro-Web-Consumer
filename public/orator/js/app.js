@@ -1158,26 +1158,25 @@ const App = {
             const hasItalic = entry.endsWith('+Italic');
             const fontName = hasItalic ? entry.replace('+Italic', '') : entry;
 
-            const regularSrc = `url('${basePath}/${fontName}-Regular.woff2') format('woff2')`;
-            const italicSrc = hasItalic
-                ? `url('${basePath}/${fontName}-Italic.woff2') format('woff2')`
-                : regularSrc;
-            const italicStyle = hasItalic ? 'italic' : 'oblique 10deg';
-
-            return `
+            const regularFace = `
             @font-face {
                 font-family: '${fontName}';
-                src: ${regularSrc};
+                src: url('${basePath}/${fontName}-Regular.woff2') format('woff2');
                 font-weight: normal;
                 font-style: normal;
-            }
+            }`;
+
+            // Fonts without an italic file get no italic face, so the browser slants the regular one itself.
+            // Declaring the upright file as an oblique face would stop the browser from slanting it.
+            const italicFace = hasItalic ? `
             @font-face {
                 font-family: '${fontName}';
-                src: ${italicSrc};
+                src: url('${basePath}/${fontName}-Italic.woff2') format('woff2');
                 font-weight: normal;
-                font-style: ${italicStyle};
-            }`
-                .trim();
+                font-style: italic;
+            }` : '';
+
+            return (regularFace + italicFace).trim();
         })
             .join('\n\n');
 

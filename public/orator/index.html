@@ -40,7 +40,7 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,200..900;1,200..900&family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Handlee&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Radley:ital@0;1&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Akaya+Kanadaka&family=Cabin+Condensed:wght@400;700&family=Crimson+Pro:ital,wght@0,200..900;1,200..900&family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Handlee&family=Libre+Baskerville:ital,wght@0,400..700;1,400..700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Radley:ital@0;1&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap"
           rel="stylesheet">
 
     <!-- Custom styles -->
@@ -381,10 +381,17 @@
                                     </div>
 
                                     <div class="form-slider-stack">
-                                        <label class="form-label" for="font-text-shadow-input">Make Font Bold</label>
-                                        <div class="form-check" style="width: 100%">
-                                            <input class="form-check-input" type="checkbox" id="font-text-shadow-input"
-                                                   checked>
+                                        <label for="font-weight-input" class="form-label">Font Weight</label>
+                                        <input type="range" class="form-range" min="0" max="10" step="1"
+                                               id="font-weight-input">
+                                        <div class="font-size-controls">
+                                            <span></span>
+                                            <button class="btn btn-sm btn-outline-secondary font-decrease"
+                                                    data-target="font-weight-input">-
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-secondary font-increase"
+                                                    data-target="font-weight-input">+
+                                            </button>
                                         </div>
                                     </div>
 

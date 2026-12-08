@@ -11,7 +11,7 @@ const DEFAULT_ORATOR_JSON = {
             fontSize: 12,
             lineHeight: 16,
             letterSpacing: 0,
-            textShadow: true,
+            fontWeight: 5,
             fontColor: "#CACACA",
             highlightColor: "#226622",
             backgroundColor: "#121212",
@@ -241,33 +241,55 @@ const ORATOR_MESSAGES = [
 const ORATOR_FONT_FILES = [
     'ACaslonPro',
     'AGaramondPro+Italic',
+    'AmazonEmber+Italic',
     'Apollo+Italic',
     'Athelas+Italic',
+    'Bookerly+Italic',
     'BradleyHand',
+    'Georgia+Italic',
+    'Helvetica+Italic',
     'Inter+Italic',
+    'OneplusSlate',
+    'ProductSans',
+    'SamsungOne',
     'SamsungSans',
+    'SanFrancisco',
 ];
 
 const ORATOR_FONTS = [
     'system-ui',
     'ACaslonPro',
     'AGaramondPro',
-    'Athelas',
+    "Akaya Kanadaka",
+    'AmazonEmber',
     'Apollo',
+    'Athelas',
+    'Bookerly',
     "BradleyHand",
+    "Cabin Condensed",
     "Crimson Pro",
     "EB Garamond",
+    'Georgia',
     "Google Sans",
     "Handlee",
+    'Helvetica',
     'Inter',
     "Libre Baskerville",
     "Libre Caslon Text",
+    'OneplusSlate',
+    'ProductSans',
     "Radley",
     "Roboto",
+    'SamsungOne',
     'SamsungSans',
+    'SanFrancisco',
 ];
 
-const ORATOR_P_CONTD = "##::##::ATTACH_TO_PREV_SPAN::##::##";
+// Font Weight slider: steps 0 (off) to ORATOR_FONT_WEIGHT_MAX, each adding this much -webkit-text-stroke in em
+const ORATOR_FONT_WEIGHT_MAX = 10;
+const ORATOR_FONT_WEIGHT_STEP_EM = 0.005;
+
+const ORATOR_P_CONTD ="##::##::ATTACH_TO_PREV_SPAN::##::##";
 const ORATOR_IMAGE_MARKER_PREFIX = '[--ORATOR-READER-IMG-URL--]: ';
 
 const SPINAL_WARNING = [
@@ -322,7 +344,7 @@ const DEFAULT_REPLACEMENTS = {
 
 const TEXT_INPUT_AUTHOR = 'You';
 
-const CURRENT_VERSION = 66;
+const CURRENT_VERSION = 67;
 const INVALIDATE_AUDIOS_GENERATED_AFTER = 1774155893945;
 
 const DEFAULT_BOOK_COVER = 'images/default-cover-2.jpg';

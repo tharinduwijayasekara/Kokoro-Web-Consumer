@@ -15,19 +15,15 @@ const CustomFontService = {
     },
 
     registerFontFace({name, dataUrl}) {
+        // Only an upright face: the browser slants it for italic text.
+        // Registering the same file as an oblique face would stop the browser from slanting it.
         const regularFace = new FontFace(
             name,
             `url(${dataUrl})`,
             {style: 'normal'}
         );
-        const italicFace = new FontFace(
-            name,
-            `url(${dataUrl})`,
-            {style: 'oblique 10deg'}
-        );
 
         document.fonts.add(regularFace);
-        document.fonts.add(italicFace);
     },
 
     async addFont(file) {

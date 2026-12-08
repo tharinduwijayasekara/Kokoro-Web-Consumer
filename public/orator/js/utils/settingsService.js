@@ -17,7 +17,7 @@ const SettingsService = {
         this.$fontSize = $('#font-size-input');
         this.$fontLine = $('#font-line-input');
         this.$fontSpacing = $('#font-spacing-input');
-        this.$textShadow = $('#font-text-shadow-input');
+        this.$fontWeight = $('#font-weight-input');
         this.$showNewsInLibrary = $('#show-news-in-library-input');
         this.$visualizerBarCount = $('#visualizer-bar-count-input');
 
@@ -28,6 +28,12 @@ const SettingsService = {
         config.customFonts = config.customFonts ?? [];
         config.showNewsInLibrary = config.showNewsInLibrary ?? false;
         config.visualizerBarCount = config.visualizerBarCount ?? 5;
+
+        // Migrate the old on/off "Make Font Bold" (textShadow) to the Font Weight slider
+        if (config.fontWeight === undefined) {
+            config.fontWeight = config.textShadow === false ? 0 : 5;
+        }
+        delete config.textShadow;
 
         this.config = config;
         this.saving = false;
@@ -252,8 +258,9 @@ const SettingsService = {
             this.monitorConfig();
         });
 
-        this.$textShadow.on('change', () => {
-            this.monitorConfig();
+        this.$fontWeight.on('input change', (e) => {
+            this.updateFontWeightLabel();
+            if (e.type === 'change') this.monitorConfig();
         });
 
         this.$showNewsInLibrary.on('change', () => {
@@ -368,7 +375,8 @@ const SettingsService = {
         this.$fontSpacing.val(config.letterSpacing);
         this.$fontSpacing.parent().find('span').text(config.letterSpacing);
 
-        this.$textShadow.prop('checked', config.textShadow ?? true);
+        this.$fontWeight.val(config.fontWeight);
+        this.updateFontWeightLabel();
         this.$showNewsInLibrary.prop('checked', config.showNewsInLibrary ?? false);
 
         this.$visualizerBarCount.val(config.visualizerBarCount);
@@ -440,7 +448,7 @@ const SettingsService = {
             || newConfig.fontSize !== this.config.fontSize
             || newConfig.lineHeight !== this.config.lineHeight
             || newConfig.letterSpacing !== this.config.letterSpacing
-            || newConfig.textShadow !== this.config.textShadow
+            || newConfig.fontWeight !== this.config.fontWeight
         );
 
         const isVisualizerChanged = newConfig.visualizerBarCount !== this.config.visualizerBarCount;
@@ -521,7 +529,7 @@ const SettingsService = {
         config.fontSize = parseInt(this.$fontSize.val());
         config.lineHeight = parseInt(this.$fontLine.val());
         config.letterSpacing = parseInt(this.$fontSpacing.val());
-        config.textShadow = this.$textShadow.prop('checked');
+        config.fontWeight = parseInt(this.$fontWeight.val());
         config.showNewsInLibrary = this.$showNewsInLibrary.prop('checked');
 
         // Visualizer
@@ -549,7 +557,10 @@ const SettingsService = {
         const hlColorWoTrans = config.highlightColor.substring(0, 7);
         const hlColorDarkened = this.darkenHex(config.highlightColor, 20);
         const scrollMarginTop = config.lineHeight * (config.lineHeight < 25 ? 3 : 1);
-        const textShadowStyle = config.textShadow ? 'text-shadow: 0 0.012rem, 0.02rem 0 0, 0.02rem 0.02rem;' : 'text-shadow: none;';
+        const fontWeightStroke = +(this.clampFontWeight(config.fontWeight) * ORATOR_FONT_WEIGHT_STEP_EM).toFixed(4);
+        const fontWeightStyle = fontWeightStroke > 0
+            ? `-webkit-text-stroke: ${fontWeightStroke}em currentColor;`
+            : '-webkit-text-stroke: 0;';
 
         $('#app-styles').html(`
             .reader-container p {
@@ -558,7 +569,7 @@ const SettingsService = {
                 font-size: ${config.fontSize}pt !important;
                 line-height: ${config.lineHeight}pt !important;
                 letter-spacing: ${config.letterSpacing}px !important;
-                ${textShadowStyle}
+                ${fontWeightStyle}
             }
             .reader-container-wrapper {
                 background-color: ${config.backgroundColor} !important;
@@ -598,6 +609,15 @@ const SettingsService = {
             $('#playback-controls').removeClass('dark-mode');
             $('.reader-container-wrapper').removeClass('dark-mode');
         }
+    },
+
+    clampFontWeight(value) {
+        return Math.min(Math.max(parseInt(value) || 0, 0), ORATOR_FONT_WEIGHT_MAX);
+    },
+
+    updateFontWeightLabel() {
+        const weight = this.clampFontWeight(this.$fontWeight.val());
+        this.$fontWeight.parent().find('span').text(weight === 0 ? 'Off' : weight);
     },
 
     darkenHex(hex, amount = 20) {
