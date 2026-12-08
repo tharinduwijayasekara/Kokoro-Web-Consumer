@@ -671,7 +671,8 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
 }
 
 .reader-fullscreen #playback-controls {
-    bottom: -140px;
+    /* Fully off-screen: 9em height + room for the shadow */
+    bottom: calc(-9em - 20px);
 }
 
 .player-controls i {
@@ -716,7 +717,8 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
 .floating-action-button {
     position: fixed;
     right: 0;
-    bottom: 140px;
+    /* Sits on top of #playback-controls: its 10px bottom offset + 9em height */
+    bottom: calc(9em + 10px);
     transition: bottom 0.5s ease-in-out;
 }
 
@@ -729,7 +731,7 @@ img.book-cover-thumb[src="null"], img.book-cover-thumb[src=""] {
 }
 
 .reader-fullscreen .floating-action-button {
-    bottom: 90px;
+    bottom: 5.625em;
 }
 
 .btn-download-chapter-as-mp3 {
