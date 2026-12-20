@@ -152,7 +152,7 @@ const SettingsService = {
                 <div class="form-check">
                     <input class="form-check-input" type="radio" value="${voice}" id="pv_${voice}" name="radio_pockettts_voice">
                     <label class="form-check-label" for="pv_${voice}">
-                        ${voice}
+                        ${SettingsService.pocketTtsVoiceLabel(voice)}
                     </label>
                 </div>
                 `
@@ -268,6 +268,16 @@ const SettingsService = {
         });
     },
 
+    // '000_EmmaWatson.wav' -> 'Emma Watson', 'peter_yearsley' -> 'Peter Yearsley'
+    pocketTtsVoiceLabel(voice) {
+        return voice
+            .replace(/^000_/, '')
+            .replace(/\.wav$/i, '')
+            .replace(/_/g, ' ')
+            .replace(/([a-z])([A-Z])/g, '$1 $2')
+            .replace(/\b\w/g, c => c.toUpperCase());
+    },
+
     loadSettings(config) {
         this.$speechService.val(config.ttsUrl);
 
@@ -314,7 +324,8 @@ const SettingsService = {
 
         if (selectedSpeechService === 'pockettts') {
             if (POCKET_TTS_VOICES.indexOf(config.voice) >= 0) {
-                this.$settings.find(`.check-box-group-voice.pockettts #pv_${config.voice}`).prop('checked', true);
+                // Attribute selector: custom voice ids contain '.', which breaks an #id selector
+                this.$settings.find('.check-box-group-voice.pockettts input[type="radio"]').filter((i, el) => el.value === config.voice).prop('checked', true);
             }
         }
 

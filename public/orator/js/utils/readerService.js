@@ -759,6 +759,7 @@ const ReaderService = {
                     "input": text,
                     "voice": voice,
                     "response_format": "mp3",
+                    "speed": parseFloat(speed) || 1,
                     "stream": false
                 };
             } else {

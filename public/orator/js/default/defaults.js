@@ -137,7 +137,35 @@ const POCKET_TTS_VOICES = [
     '000_MartinFreeman.wav',
     '000_MeganFox.wav',
     '000_RichardHammond.wav',
-    '000_Sarah.wav'
+    '000_Sarah.wav',
+    // Kyutai built-in voices (pocket-tts 4.x). English unless noted.
+    'alba',
+    'anna',
+    'azelma',
+    'bill_boerst',
+    'caro_davy',
+    'charles',
+    'cosette',
+    'eponine',
+    'eve',
+    'fantine',
+    'george',
+    'jane',
+    'javert',
+    'jean',
+    'marius',
+    'mary',
+    'michael',
+    'paul',
+    'peter_yearsley',
+    'stuart_bell',
+    'vera',
+    'daan',      // Dutch
+    'estelle',   // French
+    'giovanni',  // Italian
+    'juergen',   // German
+    'lola',      // Spanish
+    'rafael'     // Portuguese
 ];
 
 // Zonos runs on the user's PC and is reached through the orator API, which requires login.
@@ -344,7 +372,7 @@ const DEFAULT_REPLACEMENTS = {
 
 const TEXT_INPUT_AUTHOR = 'You';
 
-const CURRENT_VERSION = 68;
+const CURRENT_VERSION = 69;
 const INVALIDATE_AUDIOS_GENERATED_AFTER = 1774155893945;
 
 const DEFAULT_BOOK_COVER = 'images/default-cover-2.jpg';
