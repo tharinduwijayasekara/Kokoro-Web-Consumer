@@ -756,7 +756,7 @@ const ReaderService = {
             } else if (ttsUrl === DEFAULT_POCKET_TTS_URL) {
                 params = {
                     "model": model,
-                    "input": text,
+                    "input": text.replaceAll('!', '.'),
                     "voice": voice,
                     "response_format": "mp3",
                     "speed": parseFloat(speed) || 1,
